@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>durable-turns</title>
+<style>
+:root{--ink:#111418;--sub:#5d6570;--line:#e3e6ea;--soft:#f5f6f8;--ok:#137a3f;--warn:#9a5b00;--bad:#b3261e;--c1:#6b8afd;--c2:#e0a04a;--c3:#4fb3a9;--c4:#9c7ae0;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  box-sizing:border-box;color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html{background:#fff}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 11px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:22px 20px 60px}
+h1{font:600 18px/1.3 var(--mono);margin:0}
+.sub{color:var(--sub);margin:4px 0 18px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.card h2{font-size:13px;font-weight:600;margin:0 0 10px;color:var(--sub)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.kv{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.kv div{background:var(--soft);border-radius:6px;padding:7px 9px;font-size:12px;color:var(--sub)}
+.kv b{display:block;font:600 15px var(--mono);color:var(--ink)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:#c5cad1}
+.dot.on{background:var(--ok)}.dot.wait{background:var(--warn)}.dot.off{background:var(--bad)}
+.prog{height:8px;background:var(--soft);border-radius:8px;overflow:hidden;margin:10px 0 4px}
+.prog i{display:block;height:100%;width:0;background:var(--c1);transition:width .3s}
+.plabel{font-size:13px;color:var(--sub);min-height:20px}
+.answer{font-size:15px;min-height:48px;background:var(--soft);border-radius:6px;padding:10px 12px;margin-top:8px;white-space:pre-wrap}
+.answer.failed{background:#fdeceb;color:var(--bad)}
+.wf{margin-top:12px}
+.wfbar{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.wfbar span{height:100%}
+.wflegend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--sub);margin-top:6px}
+.wflegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+pre{margin:0;height:320px;overflow:auto;font:12px/1.5 var(--mono);background:#0e1116;color:#cdd6e0;border-radius:8px;padding:10px 12px;white-space:pre-wrap;word-break:break-word}
+pre .m{color:#7f8b99}.pre-ok{color:#8be0a8}.pre-warn{color:#f0c36a}.pre-bad{color:#ff9b8f}
+.note{font-size:13px;color:var(--sub);margin:10px 0 0}
+a{color:#2458c9}
+@media (max-width:860px){.grid{grid-template-columns:1fr}.kv{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>durable-turns</h1>
+  <p class="sub">A spike for the "agent felt stuck" class of bugs. Work is simulated at 10x speed; durations shown are the real ones it stands for. <a href="https://github.com/YOUR_USERNAME/durable-turns#readme">Read the notes</a></p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Start a turn</h2>
+      <div class="row">
+        <button data-s="six-pdfs">Six PDFs (2.5 min sub-agent)</button>
+        <button data-s="slow-provider">Slow provider</button>
+        <button data-s="providers-down">All providers down</button>
+        <button data-s="quick">Quick</button>
+      </div>
+      <h2 style="margin-top:16px">Break the connection</h2>
+      <div class="row">
+        <button id="drop">Drop connection</button>
+        <button id="away">Tab away 6s</button>
+        <button id="reload">Reload page</button>
+      </div>
+      <div class="kv">
+        <div><b id="k-conn"><span class="dot"></span>idle</b>Stream</div>
+        <div><b id="k-seq">0</b>Last seq seen</div>
+        <div><b id="k-rep">0</b>Replayed on resume</div>
+        <div><b id="k-dup">0</b>Duplicates</div>
+      </div>
+      <p class="note">Resume uses the last seq the client saw. Duplicates should stay at 0 however you break it.</p>
+    </div>
+
+    <div class="card">
+      <h2>Turn</h2>
+      <div class="prog"><i id="bar"></i></div>
+      <div class="plabel" id="plabel">No turn yet.</div>
+      <div class="answer" id="answer"></div>
+      <div class="wf">
+        <div class="wfbar" id="wf"></div>
+        <div class="wflegend" id="wfl"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Event stream <span id="chat" style="font-family:var(--mono);font-weight:400"></span></h2>
+    <pre id="log" aria-live="off"></pre>
+  </div>
+</div>
+
+<script>
+(function(){
+  var chat = location.hash.slice(1) || ('c' + Math.random().toString(36).slice(2, 10));
+  if (!location.hash) history.replaceState(null, '', '#' + chat);
+  document.getElementById('chat').textContent = chat;
+
+  var lastSeq = 0, seen = new Set(), dup = 0, ctrl = null, stallTimer = null, lastBytes = 0, awayUntil = 0;
+  var STALL_MS = 25000; // keepalives arrive every 15s; silence past this means the stream is dead
+  var $ = function(id){ return document.getElementById(id); };
+
+  function log(msg, cls){
+    var el = $('log'), line = document.createElement('div');
+    line.className = cls || ''; line.textContent = new Date().toISOString().slice(11, 23) + '  ' + msg;
+    el.appendChild(line); el.scrollTop = el.scrollHeight;
+  }
+  function conn(state, text){ $('k-conn').innerHTML = '<span class="dot ' + state + '"></span>' + text; }
+
+  // ---------- stream ----------
+  function connect(reason){
+    disconnect(true);
+    ctrl = new AbortController();
+    var from = lastSeq;
+    log('connect after seq ' + from + (reason ? ' (' + reason + ')' : ''), 'm');
+    conn('wait', 'connecting');
+    fetch('/api/chats/' + chat + '/stream?after=' + from, { signal: ctrl.signal, cache: 'no-store' }).then(function(res){
+      conn('on', 'live');
+      var reader = res.body.getReader(), dec = new TextDecoder(), buf = '';
+      lastBytes = Date.now(); watchStall();
+      function pump(){
+        return reader.read().then(function(r){
+          if (r.done) { conn('off', 'closed'); scheduleReconnect('server closed'); return; }
+          lastBytes = Date.now();
+          buf += dec.decode(r.value, { stream: true });
+          var i;
+          while ((i = buf.indexOf('\n\n')) !== -1) { handle(buf.slice(0, i)); buf = buf.slice(i + 2); }
+          return pump();
+        });
+      }
+      return pump();
+    }).catch(function(e){
+      if (e.name === 'AbortError') return;
+      conn('off', 'error'); scheduleReconnect(e.message);
+    });
+  }
+  function disconnect(quiet){
+    if (ctrl) { ctrl.abort(); ctrl = null; if (!quiet) { conn('off', 'dropped'); log('connection dropped by you', 'pre-warn'); } }
+    clearInterval(stallTimer);
+  }
+  var retryT;
+  function scheduleReconnect(why){ clearTimeout(retryT); retryT = setTimeout(function(){ if (Date.now() >= awayUntil) connect(why); }, 1500); }
+  function watchStall(){
+    clearInterval(stallTimer);
+    stallTimer = setInterval(function(){
+      if (Date.now() - lastBytes > STALL_MS) { log('no bytes for ' + STALL_MS / 1000 + 's, treating stream as dead', 'pre-bad'); connect('stall'); }
+    }, 2000);
+  }
+
+  function handle(block){
+    if (block.charAt(0) === ':') return; // keepalive comment - resets the stall timer via lastBytes
+    var f = {};
+    block.split('\n').forEach(function(line){ var m = /^(\w+): ?(.*)$/.exec(line); if (m) f[m[1]] = m[2]; });
+    if (!f.event) return;
+    var data = f.data ? JSON.parse(f.data) : {};
+    if (f.event === 'sync') {
+      $('k-rep').textContent = data.replayed;
+      log('sync: replayed ' + data.replayed + ', server at seq ' + data.lastSeq + (data.running ? ', turn running' : ''), 'm');
+      return;
+    }
+    var id = Number(f.id);
+    if (seen.has(id)) { dup++; $('k-dup').textContent = dup; log('duplicate seq ' + id, 'pre-bad'); return; }
+    seen.add(id); lastSeq = Math.max(lastSeq, id); $('k-seq').textContent = lastSeq;
+    render(f.event, data, id);
+  }
+
+  // ---------- view ----------
+  var parts = [['toolsMs', 'Tools and sub-agents', 'var(--c1)'], ['waitingOnProviderMs', 'Waiting on a slow provider', 'var(--c2)'], ['ttftMs', 'Time to first token', 'var(--c3)'], ['generationMs', 'Generating', 'var(--c4)']];
+  function render(type, d, id){
+    var cls = type === 'turn.completed' ? 'pre-ok' : type === 'turn.failed' || type === 'provider.fallback' ? 'pre-warn' : '';
+    log('#' + id + ' ' + type + ' ' + JSON.stringify(d), cls);
+    if (type === 'turn.started') { $('answer').textContent = ''; $('answer').className = 'answer'; $('bar').style.width = '0'; $('plabel').textContent = 'Started (' + d.scenario + ')'; $('wf').innerHTML = ''; $('wfl').innerHTML = ''; }
+    if (type === 'progress') { $('bar').style.width = (d.done / d.total * 100) + '%'; $('plabel').textContent = d.label + ' (' + d.done + ' of ' + d.total + ')'; }
+    if (type === 'provider.attempt') $('plabel').textContent = 'Asking ' + d.provider + ' (first-token budget ' + d.budgetMs / 1000 + 's)';
+    if (type === 'provider.fallback') $('plabel').textContent = d.from + ' missed the budget' + (d.to ? ', switching to ' + d.to : '');
+    if (type === 'text.delta') { $('answer').textContent += d.text; $('bar').style.width = '100%'; $('plabel').textContent = 'Writing the answer'; }
+    if (type === 'turn.completed' || type === 'turn.failed') {
+      var ok = type === 'turn.completed';
+      if (ok) $('answer').textContent = d.text; else { $('answer').textContent = d.reason; $('answer').className = 'answer failed'; }
+      $('plabel').textContent = (ok ? 'Done in ' : 'Failed after ') + (d.totalMs / 1000).toFixed(1) + 's. Here is where every second went:';
+      var t = d.timings, total = d.totalMs || 1;
+      $('wf').innerHTML = parts.map(function(p){ return t[p[0]] ? '<span title="' + p[1] + '" style="width:' + (t[p[0]] / total * 100) + '%;background:' + p[2] + '"></span>' : ''; }).join('');
+      $('wfl').innerHTML = parts.filter(function(p){ return t[p[0]]; }).map(function(p){ return '<span><i style="background:' + p[2] + '"></i>' + p[1] + ' ' + (t[p[0]] / 1000).toFixed(1) + 's</span>'; }).join('');
+    }
+  }
+
+  // ---------- controls ----------
+  [].forEach.call(document.querySelectorAll('[data-s]'), function(b){
+    b.addEventListener('click', function(){
+      fetch('/api/chats/' + chat + '/turns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: b.textContent, scenario: b.dataset.s }) })
+        .then(function(r){ return r.json().then(function(j){ if (!r.ok) log(j.error, 'pre-warn'); }); });
+    });
+  });
+  $('drop').addEventListener('click', function(){ disconnect(false); scheduleReconnect('after drop'); });
+  $('away').addEventListener('click', function(){
+    awayUntil = Date.now() + 6000; disconnect(true); conn('off', 'tab hidden'); log('tab away for 6s: no connection at all', 'pre-warn');
+    setTimeout(function(){ awayUntil = 0; resumeFromState('tab returned'); }, 6000);
+  });
+  $('reload').addEventListener('click', function(){ location.reload(); });
+
+  // Back, tab switch, mode toggle: ask the server where it is before trusting local state.
+  function resumeFromState(why){
+    fetch('/api/chats/' + chat + '/state', { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(s){
+      log(why + ': server at seq ' + s.lastSeq + ', client at seq ' + lastSeq, 'm');
+      connect(why);
+    });
+  }
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible' && Date.now() >= awayUntil) resumeFromState('tab visible'); });
+  window.addEventListener('pageshow', function(e){ if (e.persisted) resumeFromState('back/forward cache'); });
+
+  connect('page load');
+})();
+</script>
+</body>
+</html>

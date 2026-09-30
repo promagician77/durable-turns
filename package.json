@@ -1,0 +1,22 @@
+{
+  "name": "durable-turns",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node init && wrangler dev",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.9.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.22.0",
+    "@cloudflare/workers-types": "^5.20260930.2",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.145.0"
+  },
+  "packageManager": "pnpm@9.15.9"
+}
